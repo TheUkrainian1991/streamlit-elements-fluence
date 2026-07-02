@@ -27,9 +27,9 @@ structurally rather than patched.
 
 ## Decisions (confirmed with user)
 
-- **MUI Grid**: `mui.Grid` is the modern v7 Grid (`size={...}` prop). `mui.GridLegacy`
-  remains available (it is a real @mui/material export). The 7 old-style call sites in
-  `reporting_dashboard` get updated to the new API.
+- **MUI Grid**: `mui.Grid` is the modern Grid (`size={...}` prop). MUI v9 (current
+  latest) has removed the legacy Grid entirely — there is no `GridLegacy` escape hatch.
+  The 7 old-style call sites in `reporting_dashboard` get updated to the new API.
 - **DataGrid**: community `@mui/x-data-grid` v8 only. `x-data-grid-pro`,
   `x-license-pro`, and the `session_state["mui_license"]` plumbing are removed.
 - **Slim bundle**: Monaco (`editor.*`), react-player (`media.*`), TinyMCE, and
@@ -47,8 +47,9 @@ structurally rather than patched.
 |---|---|---|
 | Build | Next.js 12 + `next export` | Vite (official `component-template` v2, React + TS) |
 | React | 17.0.2 | 19.x (fallback 18.x only if `npm ci` peer-dep resolution forces it) |
-| MUI | 5.5 | @mui/material 7.x, @mui/icons-material 7.x, @mui/lab latest |
-| MUI X | 5.x + Pro | @mui/x-data-grid 8.x (community) |
+| react-grid-layout | 1.3 | 2.x (fallback 1.5.x if the v2 API breaks `Responsive`/`WidthProvider`) |
+| MUI | 5.5 | @mui/material 9.x, @mui/icons-material 9.x, @mui/lab 9.x beta |
+| MUI X | 5.x + Pro | @mui/x-data-grid 9.x (community) |
 | Nivo | 0.79 | latest (≈0.99), **all** published chart packages |
 | Streamlit bridge | streamlit-component-lib (v1 iframe) | `st.components.v2.component`, `@streamlit/component-v2-lib` types |
 | Streamlit min | (monkey-patch era) | `streamlit>=1.55` |
@@ -157,7 +158,7 @@ Re-read on each render invocation (theme changes arrive as re-renders).
 ## Known breaking changes for dashboard code
 
 1. `mui.Grid(item=True, xs=N)` → `mui.Grid(size={"xs": N})` (7 call sites);
-   `mui.GridLegacy` available as escape hatch.
+   no legacy Grid exists in MUI v9, so these must be updated.
 2. Nivo 0.79→latest upstream changes, chiefly: HeatMap data shape
    (`{id, data:[{x,y}]}` rows), theme typography now under `theme.text`
    (this enables the font customization that motivated the original rebuild),
