@@ -15,7 +15,7 @@ def test_component_registered_exactly_once_and_kwargs_delegated(monkeypatch):
     def fake_component(name, **kwargs):
         calls["register"] += 1
         assert name == "streamlit-elements-fluence.streamlit_elements_fluence"
-        assert kwargs == {"js": "index-*.js", "isolate_styles": False}
+        assert kwargs == {"js": "index-*.js", "css": "index-*.css", "isolate_styles": False}
 
         def mount(**mount_kwargs):
             calls["mounts"].append(mount_kwargs)

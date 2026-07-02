@@ -1,0 +1,1 @@
+function e(e){return function(){return e}}var t=Array.prototype.slice;function n(e){return typeof e==`object`&&`length`in e?e:Array.from(e)}export{t as n,e as r,n as t};

@@ -21,6 +21,7 @@ def render_component(**kwargs):
                 _render_component = component(
                     _COMPONENT_NAME,
                     js="index-*.js",
+                    css="index-*.css",
                     isolate_styles=False,
                 )
     return _render_component(**kwargs)
