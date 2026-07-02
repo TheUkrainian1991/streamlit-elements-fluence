@@ -114,6 +114,32 @@ template-only policy, then existing code is ported in. The old `frontend/` (Next
 - `modules/editors.py`, `modules/media.py`: removed, plus their `__init__` exports.
   Accessing `editor`/`media` raises a clear ImportError-style message.
 
+### Error handling & diagnostics
+
+Today a bad prop passed from Python into an MUI/Nivo element surfaces as a bare
+"Component Error" (the ErrorBoundary falls back to an empty `<div/>` and only a short
+message reaches Python). The rewrite makes errors descriptive at both ends:
+
+- **Visible error panel instead of a blank fallback.** The ErrorBoundary fallback
+  renders an alert panel inside the component (styled via `--st-*` variables, always
+  readable in light/dark) showing: the error message, the React component stack
+  (which identifies *which* mui/nivo element failed), and a hint that the error
+  originated from props passed via Python.
+- **Richer payload to Python.** `send({error})` becomes
+  `send({error: {message, stack, componentStack}})`. `ElementsCallbackManager.dispatch`
+  raises `ElementsFrontendError` with the full multi-line detail (frame key, message,
+  component stack), so the Streamlit exception view shows the real cause, not a
+  one-liner.
+- **Eval and loader errors are equally descriptive.** The `new Function` wrapper's
+  catch reports message + stack; `render()`'s "Module X does not exist" /
+  "Element Y does not exist in module X" errors keep their specific messages and now
+  also appear in the panel, not just as a silent send.
+- **Per-element containment.** Each top-level child rendered from the element tree is
+  wrapped in its own ErrorBoundary, so one broken chart shows its error panel while
+  sibling elements keep rendering — today the whole frame dies.
+- **Console passthrough.** Errors are also `console.error`'d with the frame key so the
+  browser devtools retain the native stack.
+
 ### Theming
 
 `ElementsTheme` builds the MUI theme by reading Streamlit's injected `--st-*` CSS
@@ -176,7 +202,11 @@ Run via `streamlit run` (Streamlit 1.55.0, the dashboard's pinned version):
    - `JSCallback` chart-download path (JS-only events);
    - `mui.DataGrid` row-selection Python callback;
    - `nivo.Bar`, `nivo.Line`, `nivo.BoxPlot` (new) render with custom `theme.text` fonts;
-   - `dashboard.Grid` drag/resize with correct cursors and no click-swallowing overlay.
+   - `dashboard.Grid` drag/resize with correct cursors and no click-swallowing overlay;
+   - a deliberately broken element (bad prop passed from Python into an MUI and a Nivo
+     element) shows the descriptive in-component error panel naming the failing element,
+     sibling elements keep rendering, and Python raises `ElementsFrontendError` with the
+     full message + component stack.
 3. `reporting_dashboard` pages load against the new package (Grid call sites and Nivo
    props updated as needed).
 
