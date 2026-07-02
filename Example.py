@@ -8,7 +8,9 @@ columns = [
         "headerName": "Last name",
         "width": 150,
         "editable": True,
-        "valueFormatter": JSCallback("""(params) => {return params.value ? params.value.toUpperCase() : ''}"""),
+        # MUI X v7+ valueFormatter passes the raw cell value first (no more
+        # `params.value`); see https://mui.com/x/migration/migration-data-grid-v6/
+        "valueFormatter": JSCallback("""(value) => value ? value.toUpperCase() : ''"""),
     },
 ]
 

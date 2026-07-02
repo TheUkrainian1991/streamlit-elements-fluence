@@ -35,7 +35,7 @@ class ElementsCallbackManager:
         # for call ordering.
         callback_id = f"{self._key}{len(self._callbacks):08}"
         self._callbacks[callback_id] = callback.callback
-        callback.serialize(callback_id)
+        callback.serialize(callback_id, self._key)
 
         return callback
 
@@ -50,6 +50,13 @@ class ElementsCallbackManager:
             return
 
         frontend_data = json.loads(payload, object_hook=lambda d: ElementsCallbackData(d))
+
+        # json.loads uses object_hook, so any JSON *object* comes back as an
+        # ElementsCallbackData (a dict subclass) and isinstance(..., dict) is
+        # still True. A top-level non-object payload (e.g. "null" or "42")
+        # bypasses object_hook entirely and arrives as None/int/etc; ignore it.
+        if not isinstance(frontend_data, dict):
+            return
 
         if "error" in frontend_data:
             err = frontend_data["error"]
@@ -104,17 +111,23 @@ class ElementsCallback:
     def lazy(self):
         self._lazy = True
 
-    def serialize(self, callback_id):
+    def serialize(self, callback_id, frame_key):
         params = ",".join(self._params)
         data = f"{json.dumps(callback_id)}:{{{params}}}"
 
+        # Lazy data is namespaced per frame so that flushing one frame's
+        # pending lazy data (e.g. a "Flush" button click) can never pick up
+        # -- or silently drop -- another frame's unrelated lazy data sitting
+        # in a shared bucket.
+        bucket = f"window.lazyData[{json.dumps(frame_key)}]"
+
         if self._lazy:
-            # When widget changes, store data in state.
-            self._serialized = f"({params})=>{{window.lazyData={{...window.lazyData,{data}}};}}"
+            # When widget changes, store data in this frame's bucket.
+            self._serialized = f"({params})=>{{{bucket}={{...{bucket},{data}}};}}"
         else:
-            # When widget changes, send data and lazy data to Streamlit.
-            # Lazy data is cleared once sent.
-            self._serialized = f"({params})=>{{send({{...window.lazyData,{data}}});window.lazyData={{}};}}"
+            # When widget changes, send data and this frame's lazy data to
+            # Streamlit. Lazy data is cleared once sent.
+            self._serialized = f"({params})=>{{send({{...{bucket},{data}}});{bucket}={{}};}}"
 
     def __repr__(self):
         return self._serialized

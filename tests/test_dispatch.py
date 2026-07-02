@@ -35,6 +35,20 @@ def test_dispatch_ignores_empty_payload(fake_session_state):
     mgr.dispatch()  # must not raise
 
 
+def test_dispatch_ignores_non_dict_payload(fake_session_state):
+    from streamlit_elements_fluence.core.callback import ElementsCallbackManager
+
+    got = {}
+    mgr = ElementsCallbackManager("k")
+    mgr.register(lambda value: got.update(value=value))
+
+    # A literal JSON "null" bypasses object_hook entirely and decodes to
+    # None, not a dict -- dispatch must return silently instead of raising.
+    fake_session_state["k"] = _component_state(json.dumps(None))
+    mgr.dispatch()
+    assert got == {}
+
+
 def test_dispatch_raises_descriptive_frontend_error(fake_session_state):
     from streamlit_elements_fluence.core.callback import ElementsCallbackManager
     from streamlit_elements_fluence.core.exceptions import ElementsFrontendError

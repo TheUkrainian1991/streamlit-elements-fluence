@@ -37,6 +37,40 @@ def test_python_callback_serializes_to_send(fake_session_state):
     # callback id = key + 8-digit index; serialized as ()=>{send({...})...}
     assert '"k00000000":{}' in repr(el)
     assert "send({" in repr(el)
+    # Lazy data is namespaced per frame key, not a shared global bucket.
+    assert 'window.lazyData["k"]' in repr(el)
+
+
+def test_lazy_callback_serializes_into_frame_bucket(fake_session_state):
+    from streamlit_elements_fluence.core.frame import ElementsFrame
+    from streamlit_elements_fluence.core.callback import ElementsCallback
+
+    frame = ElementsFrame("mf_a")
+    cb = ElementsCallback(lambda value: None)
+    cb.lazy()
+    frame._callback_manager.register(cb)
+    serialized = repr(cb)
+
+    bucket = 'window.lazyData["mf_a"]'
+    assert serialized.startswith("(value)=>{")
+    assert f"{bucket}={{...{bucket}," in serialized
+    assert "send(" not in serialized
+
+
+def test_different_frame_managers_use_own_lazy_buckets(fake_session_state):
+    from streamlit_elements_fluence.core.callback import ElementsCallbackManager
+
+    mgr_a = ElementsCallbackManager("mf_a")
+    mgr_b = ElementsCallbackManager("mf_b")
+
+    cb_a = mgr_a.register(lambda value: None)
+    cb_b = mgr_b.register(lambda value: None)
+
+    assert 'window.lazyData["mf_a"]' in repr(cb_a)
+    assert 'window.lazyData["mf_b"]' in repr(cb_b)
+    # Each callback only references its own frame's bucket.
+    assert 'window.lazyData["mf_b"]' not in repr(cb_a)
+    assert 'window.lazyData["mf_a"]' not in repr(cb_b)
 
 
 def test_underscore_props_stripped(fake_session_state):

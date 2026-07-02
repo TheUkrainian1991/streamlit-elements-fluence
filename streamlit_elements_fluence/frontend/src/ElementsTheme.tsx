@@ -26,11 +26,16 @@ const ElementsTheme = ({ themeElement, children }: {
   themeElement: Element
   children: React.ReactNode
 }) => {
+  // Read the CSS vars on every render (cheap getComputedStyle calls) so the
+  // memo below can key off their actual values instead of the (stable)
+  // themeElement ref, which never changes and previously made the theme
+  // freeze at first render even when the Streamlit theme was switched live.
+  const primary = readVar(themeElement, "--st-primary-color")
+  const background = readVar(themeElement, "--st-background-color")
+  const paper = readVar(themeElement, "--st-secondary-background-color")
+  const text = readVar(themeElement, "--st-text-color")
+
   const theme = useMemo(() => {
-    const primary = readVar(themeElement, "--st-primary-color")
-    const background = readVar(themeElement, "--st-background-color")
-    const paper = readVar(themeElement, "--st-secondary-background-color")
-    const text = readVar(themeElement, "--st-text-color")
     const fallback = createTheme()
 
     return createTheme({
@@ -45,7 +50,7 @@ const ElementsTheme = ({ themeElement, children }: {
         text: { primary: text ?? fallback.palette.text.primary },
       },
     })
-  }, [themeElement])
+  }, [primary, background, paper, text])
 
   return <ThemeProvider theme={theme}>{children}</ThemeProvider>
 }

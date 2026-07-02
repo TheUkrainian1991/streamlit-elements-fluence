@@ -34,7 +34,11 @@ export default defineConfig(() => {
           output: {
             minify: {
               compress: {
-                dropConsole: true,
+                // dropConsole only accepts a boolean here (rolldown's minifier
+                // has no per-method selection), and it strips console.error
+                // along with the rest -- which hides real production errors.
+                // Keep all console output; still drop debugger statements.
+                dropConsole: false,
                 dropDebugger: true,
               },
             },

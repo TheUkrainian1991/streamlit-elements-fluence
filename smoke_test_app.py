@@ -5,8 +5,6 @@ Exercises every failure mode from the 0.x era: python callbacks, sync,
 JS-only callbacks, DataGrid selection, new Nivo charts, grid drag/resize,
 and the descriptive error panel.
 """
-import json
-
 import streamlit as st
 from streamlit_elements_fluence import (
     JSCallback,
@@ -120,3 +118,32 @@ if st.checkbox("Render a broken element (raises ElementsFrontendError)"):
     with elements("broken"):
         mui.Typography("This healthy sibling should still render")
         mui.DefinitelyNotARealComponent123(foo="bar")
+
+# --- 7. Multi-frame isolation -------------------------------------------------
+st.header("7. Multi-frame isolation")
+st.caption(
+    "Regression test for shared `window.lazyData`: frame mf_a stashes lazy "
+    "text via its own Flush button, frame mf_b is an unrelated counter. "
+    "PASS if clicking mf_b's button does NOT flush or lose mf_a's pending "
+    "lazy text, and mf_a's own Flush delivers it to "
+    "st.session_state.mf_a_event."
+)
+if "mf_b_clicks" not in st.session_state:
+    st.session_state.mf_b_clicks = 0
+
+def on_mf_b_click():
+    st.session_state.mf_b_clicks += 1
+
+with elements("mf_a"):
+    mui.TextField(label="A", onChange=lazy(sync("mf_a_event")))
+    mui.Button("A: Flush", onClick=sync())
+
+with elements("mf_b"):
+    mui.Button("B: increment (should NOT flush A)", onClick=on_mf_b_click)
+
+mf_a_event = st.session_state.get("mf_a_event")
+st.write(
+    "Python sees mf_a typed value =",
+    mf_a_event["target"]["value"] if mf_a_event else None,
+)
+st.write("Python sees mf_b_clicks =", st.session_state.mf_b_clicks)

@@ -1,0 +1,1 @@
+import{r as e}from"./jsx-runtime-D8nDyRPw.js";import{t}from"./_baseClone-DT5ogBeL.js";var n=e(((e,n)=>{var r=t(),i=1,a=4;function o(e){return r(e,i|a)}n.exports=o}));export{n as t};
