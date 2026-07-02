@@ -1389,7 +1389,9 @@ Expected: build green. If `index-*.css` now exists (RGL CSS) and Task 3 omitted 
 git add -A && git commit -m "All Nivo 0.99 charts (incl BoxPlot/Tree/Icicle/PolarBar) + RGL dashboard grid"
 ```
 
----### Task 6: Packaging, Makefile, README
+---
+
+### Task 6: Packaging, Makefile, README
 
 **Files:**
 - Modify: `pyproject.toml`, `MANIFEST.in` (verify template already covers assets; adjust only if wheel check fails)
