@@ -36,7 +36,11 @@ def new_frame(key):
         javascript = repr(frame)
 
         if javascript:
-            render_component(js=javascript, key=key, default="{}", license=session_state.get("mui_license", "no license"))
+            render_component(
+                data={"js": javascript},
+                key=key,
+                on_events_change=frame._callback_manager.dispatch,
+            )
 
     finally:
         del session_state[ELEMENTS_FRAME_KEY]

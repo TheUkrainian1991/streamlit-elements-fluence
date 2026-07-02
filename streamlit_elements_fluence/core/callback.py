@@ -3,36 +3,12 @@ import json
 import re
 
 from streamlit import session_state
-from streamlit.components.v1 import components
 from typing import Callable
 
 from streamlit_elements_fluence.core.exceptions import ElementsFrontendError
 
 CALLBACK_KEY = f"{__name__}.elements_callback_manager"
-FORBIDDEN_PARAM_CHAR_RE = re.compile("\W+")
-
-
-def _patch_register_widget(register_widget):
-    def wrapper_register_widget(*args, **kwargs):
-        user_key = kwargs.get("user_key", None)
-        callbacks = session_state.get(CALLBACK_KEY, None)
-
-        # Check if a callback was registered for that user_key.
-        if user_key is not None and callbacks is not None and user_key in callbacks:
-            callback_manager = callbacks[user_key]
-
-            # Add callback-specific args for the real register_widget function.
-            kwargs["on_change_handler"] = callback_manager.dispatch
-
-        # Call the original function with updated kwargs.
-        return register_widget(*args, **kwargs)
-
-    return wrapper_register_widget
-
-# Patch function once.
-if not hasattr(components.register_widget, CALLBACK_KEY):
-    components.register_widget = _patch_register_widget(components.register_widget)
-    setattr(components.register_widget, CALLBACK_KEY, True)
+FORBIDDEN_PARAM_CHAR_RE = re.compile("\\W+")
 
 
 class ElementsCallbackManager:
@@ -64,11 +40,27 @@ class ElementsCallbackManager:
         return callback
 
     def dispatch(self):
-        # Retrieve data and convert it to json.
-        frontend_data = json.loads(session_state[self._key], object_hook=lambda d: ElementsCallbackData(d))
+        # CCv2: session_state[key] is the component's state object; the JSON
+        # payload sent by the frontend lives on its "events" trigger attribute.
+        state = session_state.get(self._key) if hasattr(session_state, "get") else None
+        if state is None and self._key in session_state:
+            state = session_state[self._key]
+        payload = getattr(state, "events", None)
+        if not payload:
+            return
+
+        frontend_data = json.loads(payload, object_hook=lambda d: ElementsCallbackData(d))
 
         if "error" in frontend_data:
-            raise ElementsFrontendError(f"In elements frame '{self._key}': {frontend_data.error}")
+            err = frontend_data["error"]
+            if isinstance(err, dict):
+                parts = [err.get("message"), err.get("componentStack"), err.get("stack")]
+                detail = "\n\n".join(p for p in parts if p)
+            else:
+                detail = str(err)
+            raise ElementsFrontendError(
+                f"In elements frame '{self._key}':\n{detail}"
+            )
 
         # Sort data by key to make sure callbacks are called in order.
         frontend_data = {k: v for k, v in sorted(frontend_data.items())}
@@ -77,14 +69,11 @@ class ElementsCallbackManager:
             if callback_id in self._callbacks:
                 callback = self._callbacks[callback_id]
 
-                # If callback expect a parameter not defined in params, pass None by default.
-                # This will be the case for any param name that starts with an underscore.
                 undefined_params = (
                     param
                     for param in _get_parameters(callback)
                     if param not in frontend_params.keys()
                 )
-
                 for param in undefined_params:
                     frontend_params[param] = None
 
