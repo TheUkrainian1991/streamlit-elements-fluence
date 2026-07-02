@@ -175,9 +175,10 @@ Notes:
   HTML containing embedded JavaScript. This is not clean but can be useful
   for integrating legacy or 3rd party code.
 
-* `Example.py` in this repo predates the 3.0 rewrite and still references the
-  removed `DataGridPro`/`mui_license` APIs above — treat it as legacy
-  reference only until it's refreshed.
+* `Example.py` in this repo has been updated for the 3.0 rewrite: it now uses
+  `mui.DataGrid` with `showToolbar=True` (the v9-native replacement for the
+  old `components={"Toolbar": ...}` pattern) instead of the removed
+  `DataGridPro`/`mui_license` APIs above.
 
 ______________________________________________________________________________________________________
 Original README follows (describes upstream `streamlit-elements` 2.x; the
