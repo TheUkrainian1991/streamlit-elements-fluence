@@ -25,6 +25,8 @@ __pycache__/
 # Distribution / packaging
 .Python
 build/
+!streamlit_elements_fluence/frontend/build/
+!streamlit_elements_fluence/frontend/build/**
 develop-eggs/
 dist/
 downloads/
@@ -271,3 +273,6 @@ dist
 .pnp.*
 
 reporting_dashboard/
+
+# Session scratch (sdd task briefs/reports)
+.superpowers/

@@ -1,1 +1,2 @@
-recursive-include streamlit_*/frontend/build *
+recursive-include streamlit_elements_fluence/frontend/build *
+include pyproject.toml
