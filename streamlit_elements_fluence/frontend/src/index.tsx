@@ -2,24 +2,32 @@ import {
   FrontendRenderer,
   FrontendRendererArgs,
 } from "@streamlit/component-v2-lib";
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot, Root } from "react-dom/client";
 
-import MyComponent, {
-  MyComponentDataShape,
-  MyComponentStateShape,
-} from "./MyComponent";
+/**
+ * Temporary probe entry point for Task 2 (CCv2 chunk-loading go/no-go check).
+ *
+ * `LazyProbe` is imported via `React.lazy()`/dynamic `import()` so Vite emits
+ * it as a separate chunk (verify with `ls build/`). If Streamlit's CCv2 asset
+ * route can serve that chunk to the browser, the probe component mounts and
+ * fires a trigger back to Python via `setTriggerValue`.
+ *
+ * Overwritten by the real component port in Task 4.
+ */
+const LazyProbe = lazy(() => import("./LazyProbe"));
+
+export type ProbeStateShape = {
+  events: string;
+};
 
 // Handle the possibility of multiple instances of the component to keep track
 // of the React roots for each component instance.
 const reactRoots: WeakMap<FrontendRendererArgs["parentElement"], Root> =
   new WeakMap();
 
-const MyComponentRoot: FrontendRenderer<
-  MyComponentStateShape,
-  MyComponentDataShape
-> = (args) => {
-  const { data, parentElement, setStateValue } = args;
+const ProbeRoot: FrontendRenderer<ProbeStateShape> = (args) => {
+  const { parentElement, setTriggerValue } = args;
 
   // Get the react-root div from the parentElement that we defined in our
   // `st.components.v2.component` call in Python.
@@ -39,14 +47,16 @@ const MyComponentRoot: FrontendRenderer<
     reactRoots.set(parentElement, reactRoot);
   }
 
-  // Here we are accessing the data passed from Streamlit on the Python side.
-  const { name } = data;
-
   // Render/re-render the React application into the root using the React DOM
-  // API.
+  // API. `LazyProbe` only mounts once its chunk has been fetched over the
+  // network, which is exactly what this probe needs to observe.
   reactRoot.render(
     <StrictMode>
-      <MyComponent setStateValue={setStateValue} name={name} />
+      <Suspense fallback={<div>loading chunk…</div>}>
+        <LazyProbe
+          onReady={() => setTriggerValue("events", "chunk-loaded")}
+        />
+      </Suspense>
     </StrictMode>,
   );
 
@@ -62,4 +72,4 @@ const MyComponentRoot: FrontendRenderer<
   };
 };
 
-export default MyComponentRoot;
+export default ProbeRoot;
