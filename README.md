@@ -1,20 +1,131 @@
-# Streamlit Elements with Fluence Enhancements
+# Streamlit Elements with Fluence Enhancements (3.0, CCv2)
 
 This package builds on the elegant and incredibly useful "Streamlit Elements" (<https://github.com/okld/streamlit-elements>). The "enhancements" are not so elegant but have proved to be useful in our application. The enhancements are:
-
-* Optional use of `<DataGridPro>` as a replacement for the simpler `<DataGrid>`. This requires a license for both development and deployment of production applications. You can buy a license and read the terms at <https://mui.com/r/x-get-license/>
 
 * Call JavaScript callbacks. This can be useful for example when defining a "valueFormatter" for a DataGrid.
 
 * Display a legacy mix of HTML and `<script>` tags using `<InnerHTML>`, see <https://github.com/christo-pr/dangerously-set-html-content-v1>
 
-## Example
+## 3.0: rewritten on Streamlit's new component protocol (CCv2)
 
-```python=
+Version 3.0 is a full rewrite of the frontend on Streamlit's **Custom Components v2**
+("CCv2") API instead of the legacy `streamlit-component-lib` iframe bridge. There is
+no iframe anymore: the component mounts directly into the app's DOM and shares
+Streamlit's own theme.
+
+### Requirements
+
+* **`streamlit>=1.55`** — CCv2 (`st.components.v2`) was not available in earlier
+  Streamlit releases and this package will not work with them.
+* Python `>=3.9`.
+* Node.js + npm are only needed if you're building the frontend yourself (see
+  below). End users installing the wheel from PyPI need neither Node nor npm —
+  the built JS/CSS assets ship inside the wheel.
+
+### Installation
+
+```sh
+pip install streamlit-elements-fluence
+```
+
+### Building the frontend from source
+
+If you're working on this repo (not just installing it), use the `Makefile`:
+
+```sh
+make frontend   # cd streamlit_elements_fluence/frontend && npm ci && npm run build
+make test       # .venv/bin/pytest tests/ -q
+make dist       # frontend + test, then python -m build -> dist/*.whl, dist/*.tar.gz
+make clean      # remove build/, dist/, the frontend build/, and *.egg-info
+```
+
+`make frontend` runs `npm ci`, not `npm install` — it installs exactly what's
+pinned in `streamlit_elements_fluence/frontend/package-lock.json` for
+reproducible builds. If `npm ci` fails, the lockfile is out of sync with
+`package.json` and needs to be regenerated (`npm install` once, then commit
+the updated lockfile) rather than worked around.
+
+The built assets under `streamlit_elements_fluence/frontend/build/` are
+committed to the repository so that `pip install` (from sdist or wheel) never
+needs Node/npm — only `streamlit>=1.55` at runtime.
+
+### Breaking changes from 2.x
+
+* **No more iframe / `streamlit-component-lib`.** The component is CCv2-based
+  (`st.components.v2`). If you were relying on iframe-specific behavior
+  (styling the surrounding `<iframe>`, `window.parent` tricks, etc.) that no
+  longer applies.
+* **`editor` and `media` modules removed.** The Monaco code/diff editor and
+  the `ReactPlayer`-based media player are no longer bundled.
+  `from streamlit_elements_fluence import editor` (or `media`) now raises a
+  clear `AttributeError` explaining the removal instead of failing silently.
+* **`mui.DataGridPro` and `st.session_state.mui_license` removed.** The MUI X
+  Pro/licensed data grid is gone; use `mui.DataGrid` (MUI X Community,
+  `@mui/x-data-grid` v9) instead. There is no license key to set anymore.
+* **`SwipeableViews` removed** along with the other MUI Lab widgets that MUI
+  itself has dropped upstream. `mui.lab.*` now only exposes what
+  `@mui/lab` v9 actually ships.
+* **`GridToolbar` is not renamed.** Both `GridToolbar` (legacy) and the new
+  `Toolbar`/`ToolbarButton` components exist side by side in
+  `@mui/x-data-grid` v9 — no code changes needed there if you were already
+  using `mui.GridToolbar`.
+* **DataGrid row-selection callback payload shape changed.** MUI X v9's
+  `onRowSelectionModelChange` now passes a selection *model object*, not a
+  bare array of IDs. The frontend serializes the underlying JS `Set` as a
+  plain array, so your Python callback receives:
+  ```python
+  {"type": "include", "ids": [1, 2, 3]}
+  ```
+  (`type` is `"include"` or `"exclude"`, `ids` is a list) — not a bare list of
+  IDs as in 2.x. Update any callback signature that consumed the old shape.
+* **`dashboard.Grid` layout API is unchanged** for callers. Internally,
+  `react-grid-layout` is pinned to `^1.5.x` (v2 of that library dropped the
+  `WidthProvider` HOC this component relies on), but `dashboard.Item` /
+  `dashboard.Grid` usage in your app code doesn't change.
+* **MUI's plain `Grid` layout component (`mui.Grid`, not `dashboard.Grid`)
+  uses the new `size` prop.** MUI v9's `<Grid>` replaced the old
+  `item xs={6} md={4}` boolean/breakpoint props with a single
+  `size={{ xs: 6, md: 4 }}` prop (or `size=6` for a single breakpoint). Update
+  any `mui.Grid` usage accordingly — this does not affect `dashboard.Grid`.
+* **Nivo upgraded 0.79 → 0.99.** Several chart prop shapes changed upstream,
+  most notably:
+  * `HeatMap` data is now `[{"id": "row", "data": [{"x": "col", "y": 1}, ...]}]`
+    instead of the old flat/matrix shape.
+  * Chart `theme.fonts`/label styling moved under `theme.text` (e.g.
+    `theme={"text": {"fontSize": 11}}` instead of top-level font keys).
+  * Check each chart's `theme`/`data` props against the
+    [Nivo 0.99 docs](https://nivo.rocks/) if you're porting a 2.x app —
+    the exact shape depends on the chart type.
+  * `@nivo/parallel-coordinates@0.99.0` ships without TypeScript type
+    declarations upstream (a packaging bug in that release); it still works
+    fine at runtime, this only affects type-checking if you're developing the
+    frontend itself.
+* **Errors now render as in-component panels instead of crashing the app
+  or failing silently.** Both eval-time (bad element tree) and render-time
+  (a widget throwing) errors are caught on the frontend and displayed as a
+  descriptive error panel inside the `elements()` frame that raised them, and
+  are also raised on the Python side as `ElementsFrontendError` — with the
+  element frame's key and the JS message/stack included — so `except
+  ElementsFrontendError:` (or an uncaught traceback, if you don't catch it)
+  tells you exactly which `elements(...)` block and what error occurred.
+* **`event.Hotkey` is now page-global**, not scoped to the frame it's
+  declared in. A hotkey registered inside one `elements()` block will fire
+  regardless of which part of the page has focus (subject to the same
+  `bindInputs`/`overrideDefault` options as before).
+
+### New Nivo charts
+
+In addition to the charts available in 2.x, this release adds: `BoxPlot`,
+`Funnel`, `Icicle` (+ `IcicleHtml`), `Marimekko`, `Network` (+
+`NetworkCanvas`), `ParallelCoordinates` (+ `ParallelCoordinatesCanvas`),
+`PolarBar`, `Tree` (+ `TreeCanvas`), and `Voronoi` — see `nivo.<ChartName>` for
+each.
+
+### Example
+
+```python
 import streamlit as st
 from streamlit_elements_fluence import elements, mui, JSCallback, extras
-
-st.session_state.mui_license = "a license that was purchased from https://mui.com/r/x-get-license"
 
 columns = [
     {"field": "id", "headerName": "ID", "width": 90},
@@ -23,7 +134,7 @@ columns = [
         "field": "lastName",
         "headerName": "Last name",
         "width": 150,
-        "editable": True,   
+        "editable": True,
         "valueFormatter": JSCallback("""(params) => {return params.value ? params.value.toUpperCase() : ''}"""),
     },
 ]
@@ -36,35 +147,43 @@ rows = [
 
 with elements("an_example"):
 
-    mui.DataGridPro(
+    mui.DataGrid(
         columns=columns,
         rows=rows,
         autoHeight=True,
     )
 
     mui.Typography("Click me!", onClick=JSCallback("""(params) => {alert('Clicked!')}"""))
-    
+
     extras.InnerHTML(html="""<div onClick="alert('Clicked!')"<b>Click me!</b></div>""")
 ```
 
 Notes:
 
-* This example (in Example.py) demonstrates all the additional features
+* You need to import `extras` for `InnerHTML` and `JSCallback` for JavaScript
+  callbacks.
 
-* You need to import 'extras' for 'InnerHTML' and 'JSCallback for JavaScript callbacks
-  
-* To use DatGridPro you need a license key. This is set in `st.session_state.mui_license`
+* You can use `JSCallback` to define, for example, a value formatter. This
+  formatter changes the lastName value to upper case before display.
 
-* `mui.DataGridPro` is used   in the same way as `mui.DataGrid`
+* You can also use `JSCallback` to define a click handler (or anything else)
+  on an element such as Typography. JSCallback is only really useful if you
+  need to return a value from the callback. Otherwise it would be simpler to
+  write the callback in Python.
 
-* You can use JSCallback to define, for example, a value formatter. This formatter changes the lastName value to upper case before display.
+* `InnerHTML` can be used to display anything, do anything given a lump of
+  HTML containing embedded JavaScript. This is not clean but can be useful
+  for integrating legacy or 3rd party code.
 
-* You can also use JSCallback to define a click handler (or anything else) on an element such as Typography. JSCallback is only really useful if you neeed to return a value from the callback. Otherwise it woudl be smipler to write the callback in Python.
-
-* `InnerHTML` can be used to display anything, do anything given a lump of HTML containing embedded JavaScript. This is not clean but can be useful for integrating legacy or 3rd party code.
+* `Example.py` in this repo predates the 3.0 rewrite and still references the
+  removed `DataGridPro`/`mui_license` APIs above — treat it as legacy
+  reference only until it's refreshed.
 
 ______________________________________________________________________________________________________
-Original README follows:
+Original README follows (describes upstream `streamlit-elements` 2.x; the
+"Breaking changes from 2.x" section above documents where this fork's
+behavior now differs — most notably `editor`, `media`, `SwipeableViews`, and
+`DataGridPro`/`mui_license` mentioned below no longer exist in this fork):
 ______________________________________________________________________________________________________
 
 ✨ Streamlit Elements &nbsp; [![GitHub][github_badge]][github_link] [![PyPI][pypi_badge]][pypi_link]
@@ -116,11 +235,14 @@ elements  | Create a frame where elements will be displayed.
 dashboard | Build a draggable and resizable dashboard.
 mui       | Material UI (MUI) widgets and icons.
 html      | HTML objects.
-editor    | Monaco code and diff editor that powers Visual Studio Code.
 nivo      | Nivo chart library.
-media     | Media player.
 sync      | Callback to synchronize Streamlit's session state with elements events data.
 lazy      | Defer a callback call until another non-lazy callback is called.
+extras    | Fork-only additions: `InnerHTML` (fork enhancement, see above).
+
+> **Fork note:** `editor` (Monaco) and `media` (media player) listed in the
+> upstream docs below were removed in this fork's 3.0 release — see
+> "Breaking changes from 2.x" above.
 
 #### Caution
 
@@ -468,6 +590,11 @@ with elements("callbacks_lazy"):
 
 #### 3.4. Invoke a callback when a sequence is pressed using event.Hotkey()
 
+> **Fork note (3.0):** `event.Hotkey` is now **page-global** rather than
+> scoped to the `elements()` frame it's declared in — it fires no matter
+> which part of the page has focus, subject to the same `bindInputs`/
+> `overrideDefault` options shown below.
+
 ```python
 with elements("callbacks_hotkey"):
 
@@ -566,6 +693,10 @@ with elements("dashboard"):
 ### 5. Other third-party elements
 
 #### 5.1. Monaco code and diff editor
+
+> **Removed in this fork's 3.0 release.** `from streamlit_elements_fluence
+> import editor` now raises `AttributeError`. The example below documents the
+> upstream `streamlit-elements` 2.x API only.
 
 ```python
 with elements("monaco_editors"):
@@ -676,6 +807,10 @@ with elements("nivo_charts"):
 ---
 
 #### 5.3. Media player
+
+> **Removed in this fork's 3.0 release.** `from streamlit_elements_fluence
+> import media` now raises `AttributeError`. The example below documents the
+> upstream `streamlit-elements` 2.x API only.
 
 ```python
 with elements("media_player"):
