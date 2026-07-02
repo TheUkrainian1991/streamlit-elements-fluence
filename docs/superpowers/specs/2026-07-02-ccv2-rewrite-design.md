@@ -30,7 +30,7 @@ structurally rather than patched.
 - **MUI Grid**: `mui.Grid` is the modern Grid (`size={...}` prop). MUI v9 (current
   latest) has removed the legacy Grid entirely — there is no `GridLegacy` escape hatch.
   The 7 old-style call sites in `reporting_dashboard` get updated to the new API.
-- **DataGrid**: community `@mui/x-data-grid` v8 only. `x-data-grid-pro`,
+- **DataGrid**: community `@mui/x-data-grid` v9 only. `x-data-grid-pro`,
   `x-license-pro`, and the `session_state["mui_license"]` plumbing are removed.
 - **Slim bundle**: Monaco (`editor.*`), react-player (`media.*`), TinyMCE, and
   react-swipeable-views (`mui.SwipeableViews`) are removed. `dashboard`, `mui`, `nivo`,
