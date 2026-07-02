@@ -1,1 +1,0 @@
-import{n as e,t}from"./jsx-runtime-CSySTWZn.js";var n=e(),r=t(),i=({onReady:e})=>((0,n.useEffect)(()=>{e()},[e]),(0,r.jsx)(`div`,{"data-testid":`lazy-probe`,children:`LAZY CHUNK LOADED`}));export{i as default};
