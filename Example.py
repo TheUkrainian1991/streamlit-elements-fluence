@@ -1,7 +1,4 @@
-import streamlit as st
 from streamlit_elements_fluence import elements, mui, JSCallback, extras
-
-st.session_state.mui_license = "a license that was purchased from https://mui.com/r/x-get-license"
 
 columns = [
     {"field": "id", "headerName": "ID", "width": 90},
@@ -11,7 +8,9 @@ columns = [
         "headerName": "Last name",
         "width": 150,
         "editable": True,
-        "valueFormatter": JSCallback("""(params) => {return params.value ? params.value.toUpperCase() : ''}"""),
+        # MUI X v7+ valueFormatter passes the raw cell value first (no more
+        # `params.value`); see https://mui.com/x/migration/migration-data-grid-v6/
+        "valueFormatter": JSCallback("""(value) => value ? value.toUpperCase() : ''"""),
     },
 ]
 
@@ -23,13 +22,16 @@ rows = [
 
 with elements("an_example"):
 
-    mui.DataGridPro(
+    # DataGridPro requires a commercial MUI X license and the separate
+    # @mui/x-data-grid-pro package, neither of which ship with this
+    # component; use the community DataGrid with the built-in toolbar
+    # instead (showToolbar is the v9-native replacement for the old
+    # components={"Toolbar": ...} pattern).
+    mui.DataGrid(
         columns=columns,
         rows=rows,
         autoHeight=True,
-        components={
-            "Toolbar": mui.GridToolbar(direct=True),
-        },
+        showToolbar=True,
     )
 
     mui.Typography("Click me!", onClick=JSCallback("""(params) => {alert('Clicked!')}"""))

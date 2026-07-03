@@ -1,53 +1,13 @@
-FRONTEND := $(shell find . -maxdepth 2 -name frontend)
-NPM := npm --prefix=$(FRONTEND)
-NCU := ncu --cwd=$(FRONTEND)
+.PHONY: frontend dist clean test
 
-set_release = \
-	find . -maxdepth 2 -name version.py -print0 | \
-	xargs -0 sed -i "s/\(__release__ = \).*/\1$1/g"
+frontend:
+	cd streamlit_elements_fluence/frontend && npm ci && npm run build
 
-.PHONY: install
-install: dev
-	$(NPM) install
-	pip install -e .
+test:
+	.venv/bin/pytest tests/ -q
 
-.PHONY: run
-run: dev
-	$(NPM) run dev
+dist: frontend test
+	.venv/bin/python -m build
 
-.PHONY: upgrade
-upgrade: upgrade-frontend upgrade-wheel
-
-.PHONY: upgrade-frontend
-upgrade-frontend: dev
-	npm install --global npm-check-updates
-	$(NCU) --upgrade
-	$(NPM) update
-
-.PHONY: upgrade-wheel
-upgrade-wheel: dev
-	pip install pip --upgrade
-	pip install -e . --upgrade
-
-.PHONY: build
-build: build-frontend build-wheel
-
-.PHONY: build-frontend
-build-frontend: release
-	$(NPM) run build
-
-.PHONY: build-wheel
-build-wheel: release
-	python setup.py sdist bdist_wheel
-
-.PHONY: upload
-upload:
-	twine upload dist/*
-
-.PHONY: dev
-dev:
-	$(call set_release,False)
-
-.PHONY: release
-release:
-	$(call set_release,True)
+clean:
+	rm -rf dist build streamlit_elements_fluence/frontend/build *.egg-info

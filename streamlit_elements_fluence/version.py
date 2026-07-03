@@ -1,2 +1,1 @@
-__version__ = "1.0.0"
-__release__ = True
+__version__ = "3.0.0"

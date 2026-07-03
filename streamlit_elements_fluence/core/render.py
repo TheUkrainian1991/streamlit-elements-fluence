@@ -1,13 +1,27 @@
-from pathlib import Path
-from streamlit.components.v1 import declare_component
-from streamlit_elements_fluence import version
+import threading
 
-if version.__release__:
-    ELEMENTS_FRONTEND = {"path": (Path(version.__file__).parent/"frontend/build").resolve()}
-else:
-    ELEMENTS_FRONTEND = {"url": "http://localhost:3001"}
+from streamlit.components.v2 import component
 
-_component = declare_component("streamlit_elements", **ELEMENTS_FRONTEND)
+_COMPONENT_NAME = "streamlit-elements-fluence.streamlit_elements_fluence"
 
-def render_component(js, key, default="{}", on_change=None, license="no license"):
-    return _component(js=js, key=key, default=default, on_change=on_change, license=license)
+_render_component = None
+_register_lock = threading.Lock()
+
+
+def render_component(**kwargs):
+    """Mount the elements component, registering it on first use.
+
+    Registration needs a live Streamlit runtime (manifest discovery happens
+    there), so it can't run at import time — pytest imports this module too.
+    """
+    global _render_component
+    if _render_component is None:
+        with _register_lock:
+            if _render_component is None:
+                _render_component = component(
+                    _COMPONENT_NAME,
+                    js="index-*.js",
+                    css="index-*.css",
+                    isolate_styles=False,
+                )
+    return _render_component(**kwargs)

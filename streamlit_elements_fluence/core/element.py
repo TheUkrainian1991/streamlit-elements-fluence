@@ -20,15 +20,12 @@ class Element:
     def __call__(self, *children, **props):
         self._frame.register_element(self)
 
-        # Optional alias: allow on_change to map to React's onChange prop.
-        on_change = props.pop("on_change", None)
-        if on_change is not None:
-            props["onChange"] = on_change
-
         # Serialize and stringify props and children.
         # Leading underscores in prop keys are stripped to allow passing props
-        # that are also Python keywords:
-        # e.g. mui.collapse(in_=True)
+        # that are also python keywords:
+        #
+        # >>> mui.collapse(in=True)   # Syntax error: 'in' is a python keyword
+        # >>> mui.collapse(in_=True)  # Works. React equivalent: <Collapse in={true} />
         self._props += ",".join(
             json.dumps(key.rstrip("_")) + ":" + self._frame.serialize(value)
             for key, value in props.items()

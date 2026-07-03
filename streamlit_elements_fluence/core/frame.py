@@ -3,12 +3,8 @@ from contextlib import contextmanager
 from streamlit import session_state
 from typing import Callable, Iterable, Mapping
 
-from streamlit_elements_fluence.core.exceptions import ElementsFrameError, ElementsFrontendError
-from streamlit_elements_fluence.core.callback import (
-    ElementsCallbackManager,
-    ElementsCallback,
-    format_frontend_error,
-)
+from streamlit_elements_fluence.core.exceptions import ElementsFrameError
+from streamlit_elements_fluence.core.callback import ElementsCallbackManager, ElementsCallback
 from streamlit_elements_fluence.core.element import Element
 from streamlit_elements_fluence.core.render import render_component
 from streamlit_elements_fluence.core.jscallback import JSCallback
@@ -38,36 +34,27 @@ def new_frame(key):
     try:
         yield
         javascript = repr(frame)
-        frontend_error = frame._callback_manager.consume_frontend_error()
 
         if javascript:
             render_component(
-                js=javascript,
+                data={"js": javascript},
                 key=key,
-                default="{}",
-                on_change=frame._callback_manager.dispatch,
-                license=session_state.get("mui_license", "no license")
+                on_events_change=frame._callback_manager.dispatch,
             )
-
-        if frontend_error:
-            raise ElementsFrontendError(format_frontend_error(key, frontend_error))
 
     finally:
         del session_state[ELEMENTS_FRAME_KEY]
 
 
-def new_element(module, element, on_change: Callable = None):
+def new_element(module, element):
     if ELEMENTS_FRAME_KEY not in session_state:
         raise ElementsFrameError("Cannot create element outside a frame.")
-    # Create the element instance.
-    elem = Element(session_state[ELEMENTS_FRAME_KEY], module, element)
-    # Now call the element so that properties (including an on_change callback)
-    # are attached. If on_change is provided, it will be passed via props.
-    return elem(on_change=on_change)
+
+    return Element(session_state[ELEMENTS_FRAME_KEY], module, element)
 
 
 class ElementsFrame:
-    __slots__ = ("_callback_manager", "_serialized", "_children", "_parents", "_key", "_items")
+    __slots__ = ("_callback_manager", "_serialized", "_children", "_parents", "_key")
 
     def __init__(self, key):
         self._callback_manager = ElementsCallbackManager(key)
@@ -75,7 +62,6 @@ class ElementsFrame:
         self._children = []
         self._parents = []
         self._key = key
-        self._items = set()
 
     def register_element(self, element):
         if element not in self._children:
@@ -96,12 +82,12 @@ class ElementsFrame:
             self._serialized.add(obj)
             return repr(obj)
 
-        elif isinstance(obj, JSCallback):
-            return repr(obj)
-
         elif isinstance(obj, (Callable, ElementsCallback)):
             callback = self._callback_manager.register(obj)
             return repr(callback)
+
+        elif isinstance(obj, JSCallback):
+            return repr(obj)
 
         elif isinstance(obj, Mapping):
             items = (json.dumps(key) + ":" + self.serialize(value) for key, value in obj.items())
@@ -112,9 +98,6 @@ class ElementsFrame:
             items = (self.serialize(item) for item in obj)
             items = ",".join(items)
             return f"[{items}]"
-        
-        elif isinstance(obj, str) and '=>' in obj:
-            return obj
 
         else:
             return json.dumps(obj)

@@ -1,3 +1,6 @@
+# macOS
+.DS_Store
+
 # Streamlit
 .streamlit/*
 !.streamlit/config.toml
@@ -25,6 +28,8 @@ __pycache__/
 # Distribution / packaging
 .Python
 build/
+!streamlit_elements_fluence/frontend/build/
+!streamlit_elements_fluence/frontend/build/**
 develop-eggs/
 dist/
 downloads/
@@ -128,7 +133,6 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-reporting_dashboard/
 
 # Spyder project settings
 .spyderproject
@@ -190,6 +194,9 @@ bower_components
 # node-waf configuration
 .lock-wscript
 
+# Compiled binary addons (https://nodejs.org/api/addons.html)
+build/Release
+
 # Dependency directories
 node_modules/
 jspm_packages/
@@ -214,9 +221,6 @@ web_modules/
 
 # Optional REPL history
 .node_repl_history
-.next
-streamlit_elements_fluence/frontend/.next/
-**/_next/
 
 # Output of 'npm pack'
 *.tgz
@@ -233,11 +237,8 @@ streamlit_elements_fluence/frontend/.next/
 .parcel-cache
 
 # Next.js build output
+.next
 out
-streamlit_elements_fluence/frontend/build/
-
-# Local smoke-test temp files
-.tmp_streamlit_test/
 
 # Nuxt.js build / generate output
 .nuxt
@@ -274,4 +275,7 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
-.DS_store
+reporting_dashboard/
+
+# Session scratch (sdd task briefs/reports)
+.superpowers/
